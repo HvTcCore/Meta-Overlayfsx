@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: main
+          ref: Master
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -114,52 +114,6 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: release-body
-
-      - name: Send to Telegram
-        if: always()
-        continue-on-error: true
-        env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.MAIN_BUILDS }}
-          ZIP_NAME: ${{ needs.build.outputs.zip_name }}
-          REPO_SLUG: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          COMMIT_HASH: ${{ github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          SERVER_URL: ${{ github.server_url }}
-        run: |
-          if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then
-            exit 0
-          fi
-
-          if [ ! -f "$ZIP_NAME" ]; then
-            exit 1
-          fi
-
-          if [ "$EVENT_NAME" == "workflow_dispatch" ]; then
-            BTN_TEXT="Manual Run ⚡️"
-            BTN_URL="${SERVER_URL}/${REPO_SLUG}/actions/runs/${RUN_ID}"
-          else
-            BTN_TEXT="View Commit 📝"
-            BTN_URL="${SERVER_URL}/${REPO_SLUG}/commit/${COMMIT_HASH}"
-          fi
-
-          REPO_URL="${SERVER_URL}/${REPO_SLUG}"
-          KEYBOARD_JSON="{\"inline_keyboard\":[[{\"text\":\"$BTN_TEXT\",\"url\":\"$BTN_URL\"},{\"text\":\"Repo 🏠\",\"url\":\"$REPO_URL\"}]]}"
-
-          CAPTION=$(cat release_body.md | sed -e 's/^[ \t]*\* /• /g' -e 's/[*_`#]//g')
-
-          if [ ${#CAPTION} -ge 1024 ]; then
-            CAPTION="${CAPTION:0:900}
-
-          (Changelog truncated. Click to see full changes)"
-          fi
-
-          curl -v -F "chat_id=$CHAT_ID" \
-               -F "document=@$ZIP_NAME" \
-               -F "caption=$CAPTION" \
-               -F "reply_markup=$KEYBOARD_JSON" \
-               "https://api.telegram.org/bot$BOT_TOKEN/sendDocument"
 
       - name: Create Release
         uses: softprops/action-gh-release@v1
